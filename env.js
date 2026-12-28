@@ -82,6 +82,7 @@ function describe() {
     { key: 'APP_TIMEZONE', value: `${TZ} (${ti.label} ${ti.offset})`, fromEnv: process.env.APP_TIMEZONE !== undefined, secret: false, note: 'zona waktu proses, worker WA & penjadwalan' },
     { key: 'PORT', value: env('PORT', '3120'), fromEnv: process.env.PORT !== undefined, secret: false, note: 'port HTTP aplikasi' },
     { key: 'DB_PATH', value: env('DB_PATH', path.join(__dirname, 'data', 'keuangan.sqlite')), fromEnv: process.env.DB_PATH !== undefined, secret: false, note: 'lokasi berkas SQLite' },
+    { key: 'DATABASE_URL', value: process.env.DATABASE_URL ? mask(process.env.DATABASE_URL) : '', fromEnv: !!process.env.DATABASE_URL, secret: true, note: 'koneksi PostgreSQL (PostgreSQL menang atas DB_PATH)' },
     { key: 'APP_BASE_URL', value: baseUrl() || '(belum diatur)', fromEnv: !!baseUrl(), secret: false, note: 'alamat domain publik untuk tautan di WhatsApp' },
     { key: 'APP_MEDIA_URL', value: env('APP_MEDIA_URL', 'http://127.0.0.1:4310'), fromEnv: process.env.APP_MEDIA_URL !== undefined, secret: false, note: 'endpoint unggah media' },
     { key: 'APP_MEDIA_TOKEN', value: process.env.APP_MEDIA_TOKEN ? mask(process.env.APP_MEDIA_TOKEN) : '', fromEnv: !!process.env.APP_MEDIA_TOKEN, secret: true, note: 'token unggah media (runtime)' },

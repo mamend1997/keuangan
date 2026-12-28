@@ -60,8 +60,14 @@ module.exports = ({ get, post, dbm, lib, ui, saas }) => {
       return { name: r.name, rows: n };
     });
   }
-  function hasRowid(conn, table) {
-    try { conn.prepare(`SELECT rowid FROM "${table}" LIMIT 1`).get(); return true; } catch (e) { return false; }
+  function rowidColumn(conn, table) {
+    if (dbm.IS_POSTGRES) {
+      try {
+        const pk = conn.pragma(`table_info("${table}")`).filter(c => c.pk);
+        return pk.length === 1 ? pk[0].name : null;
+      } catch (e) { return null; }
+    }
+    try { conn.prepare(`SELECT rowid FROM "${table}" LIMIT 1`).get(); return 'rowid'; } catch (e) { return null; }
   }
 
   function shell(req, { title, sub, content, user, active = 'db' }) {
@@ -191,14 +197,15 @@ document.querySelectorAll('[data-close]').forEach(function(b){b.addEventListener
     if (!table || !safeName(table) || !list.some(x => x.name === table)) table = list.length ? list[0].name : '';
     const page = Math.max(1, Number(req.query.get('hal') || 1));
     const per = 40;
-    let cols = [], rows = [], total = 0, rowid = false, errMsg = '';
+    let cols = [], rows = [], total = 0, rowid = false, rowidCol = null, errMsg = '';
     if (table) {
-      rowid = hasRowid(sc.conn, table);
+      rowidCol = rowidColumn(sc.conn, table);
+      rowid = !!rowidCol;
       try { cols = sc.conn.pragma(`table_info("${table}")`); } catch (e) { cols = []; }
       try { total = sc.conn.prepare(`SELECT COUNT(*) c FROM "${table}"`).get().c; } catch (e) { total = 0; }
       try {
-        const sel = rowid ? `rowid AS "__rid", *` : '*';
-        rows = sc.conn.prepare(`SELECT ${sel} FROM "${table}" ${rowid ? 'ORDER BY rowid DESC' : ''} LIMIT ? OFFSET ?`).all(per, (page - 1) * per);
+        const sel = rowid ? `${rowidCol} AS "__rid", *` : '*';
+        rows = sc.conn.prepare(`SELECT ${sel} FROM "${table}" ${rowid ? `ORDER BY ${rowidCol} DESC` : ''} LIMIT ? OFFSET ?`).all(per, (page - 1) * per);
       } catch (e) { errMsg = e.message; rows = []; }
     }
     const qs = extra => `${req.BASE}/super-admin/database/tabel?scope=${encodeURIComponent(sc.key)}&tabel=${encodeURIComponent(table)}${extra}`;
@@ -275,7 +282,9 @@ document.querySelectorAll('[data-close]').forEach(function(b){b.addEventListener
       }
       if (!sets.length) return res.redirect(req.BASE + flash(back, 'err', 'Tidak ada kolom yang dikirim.'));
       args.push(rid);
-      const info = sc.conn.prepare(`UPDATE "${table}" SET ${sets.join(', ')} WHERE rowid=?`).run(...args);
+      const ridCol = rowidColumn(sc.conn, table);
+      if (!ridCol) return res.redirect(req.BASE + flash(back, 'err', 'Tabel tidak memiliki kolom kunci tunggal.'));
+      const info = sc.conn.prepare(`UPDATE "${table}" SET ${sets.join(', ')} WHERE ${ridCol}=?`).run(...args);
       saas.logSaas(u, 'EDIT DATABASE', 'database',
         `${sc.label} · ${table} rowid ${rid} kolom [${Object.keys(req.body).filter(k => k.startsWith('c_')).map(k => k.slice(2)).join(', ')}] (${info.changes} baris)`,
         sc.tenant ? sc.tenant.id : null);
@@ -293,7 +302,9 @@ document.querySelectorAll('[data-close]').forEach(function(b){b.addEventListener
     const back = `/super-admin/database/tabel?scope=${encodeURIComponent(req.body.scope || 'saas')}&tabel=${encodeURIComponent(table)}`;
     if (!sc || !safeName(table)) return res.redirect(req.BASE + flash(back, 'err', 'Parameter hapus tidak valid.'));
     try {
-      const info = sc.conn.prepare(`DELETE FROM "${table}" WHERE rowid=?`).run(Number(req.body.rid));
+      const ridCol = rowidColumn(sc.conn, table);
+      if (!ridCol) return res.redirect(req.BASE + flash(back, 'err', 'Tabel tidak memiliki kolom kunci tunggal.'));
+      const info = sc.conn.prepare(`DELETE FROM "${table}" WHERE ${ridCol}=?`).run(Number(req.body.rid));
       saas.logSaas(u, 'HAPUS DATABASE', 'database', `${sc.label} · ${table} rowid ${req.body.rid} (${info.changes} baris)`, sc.tenant ? sc.tenant.id : null);
       res.redirect(req.BASE + flash(back, 'ok', `Baris ${req.body.rid} dihapus.`));
     } catch (e) {

@@ -2125,6 +2125,7 @@ document.addEventListener('click', function(e){ if(e.target.id==='lb'||e.target.
     return "'" + String(v).replace(/'/g, "''") + "'";
   }
   function dumpDb(conn, title) {
+    if (dbm.IS_POSTGRES) return dbm.dumpPostgresSql(conn, title);
     const out = [`-- ================================================================`, `-- ${title}`, `-- ${lib.nowStamp()}`, `-- ================================================================`];
     const objs = conn.prepare(`SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'
       ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END, name`).all();

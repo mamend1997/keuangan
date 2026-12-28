@@ -8,9 +8,13 @@
     "test": "node dev-tests/hardening.js",
     "test:hardening": "node dev-tests/hardening.js"
   },
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "dependencies": {
     "better-sqlite3": "12.9.0",
+    "deasync": "^0.1.30",
+    "pg": "^8.13.1",
     "qrcode": "1.5.4"
   }
 }

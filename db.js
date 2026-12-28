@@ -4,7 +4,12 @@ const fs = require('fs');
 const crypto = require('crypto');
 // muat konfigurasi .env sebelum apa pun membaca process.env (DB_PATH, dsb.)
 require('./env');
-const Database = require('better-sqlite3');
+let Database = null;
+function sqliteDatabase(file) {
+  if (!Database) Database = require('better-sqlite3');
+  return new Database(file);
+}
+const { openPostgres, dumpPostgresSql } = require('./pg-sync');
 const { AsyncLocalStorage } = require('async_hooks');
 const { hashPassword, nowStamp, todayISO, parseMoney } = require('./lib');
 
@@ -15,6 +20,8 @@ const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'keuangan.sqlite');
 // Terpisah total dari database sekolah supaya tidak pernah ikut terhapus saat reset tenant.
 // default mengikuti folder database utama → tes dengan DB_PATH sementara otomatis terisolasi
 const SAAS_DB_PATH = process.env.SAAS_DB_PATH || path.join(path.dirname(DB_PATH), 'saas.db');
+const DATABASE_URL = process.env.DATABASE_URL || process.env.PG_DSN || '';
+const IS_POSTGRES = process.env.DB_ENGINE === 'postgres' || !!DATABASE_URL;
 
 /* ==================================================================
    KONEKSI DATABASE: SATU DATABASE PER SEKOLAH (TENANT) + CONTROL PLANE
@@ -30,9 +37,13 @@ const SAAS_DB_PATH = process.env.SAAS_DB_PATH || path.join(path.dirname(DB_PATH)
 
    Akun berperan "demo" tetap memakai database dummy terpisah (data/demo.sqlite).
    ================================================================== */
-const rootDb = new Database(DB_PATH);
-rootDb.pragma('journal_mode = WAL');
-rootDb.pragma('foreign_keys = ON');
+const rootDb = IS_POSTGRES
+  ? openPostgres(DATABASE_URL, 'public')
+  : sqliteDatabase(DB_PATH);
+if (!IS_POSTGRES) {
+  rootDb.pragma('journal_mode = WAL');
+  rootDb.pragma('foreign_keys = ON');
+}
 
 rootDb.__tenantId = 1;
 
@@ -55,9 +66,13 @@ function registerTimeFns(conn) {
 }
 registerTimeFns(rootDb);
 
-const controlDb = new Database(SAAS_DB_PATH);
-controlDb.pragma('journal_mode = WAL');
-controlDb.pragma('foreign_keys = ON');
+const controlDb = IS_POSTGRES
+  ? openPostgres(DATABASE_URL, 'saas')
+  : sqliteDatabase(SAAS_DB_PATH);
+if (!IS_POSTGRES) {
+  controlDb.pragma('journal_mode = WAL');
+  controlDb.pragma('foreign_keys = ON');
+}
 registerTimeFns(controlDb);
 /* audit log lintas sekolah (dipakai panel Audit Logs Super Admin).
    Dibuat di sini (bukan di saas.js) supaya logAudit() selalu punya tabel tujuan. */
@@ -98,9 +113,13 @@ const db = connProxy(rootDb);
 function runAsDemo(fn) { return dbStore.run(demoHandle(), fn); }
 function demoHandle() {
   if (!demoConn) {
-    const conn = new Database(DEMO_DB_PATH);
-    conn.pragma('journal_mode = WAL');
-    conn.pragma('foreign_keys = ON');
+    const conn = IS_POSTGRES
+      ? openPostgres(DATABASE_URL, 'demo')
+      : sqliteDatabase(DEMO_DB_PATH);
+    if (!IS_POSTGRES) {
+      conn.pragma('journal_mode = WAL');
+      conn.pragma('foreign_keys = ON');
+    }
     registerTimeFns(conn);
     conn.__demoConn = true;
     demoConn = conn;
@@ -177,6 +196,14 @@ function openTenantConn(id, file) {
   if (key === 1) return rootDb;
   const cached = tenantConns.get(key);
   if (cached && cached.open) return cached;
+  if (IS_POSTGRES) {
+    const conn = openPostgres(DATABASE_URL, 'tenant' + key);
+    conn.__tenantId = key;
+    tenantConns.set(key, conn);
+    ensurePublicColumns(conn);
+    try { migrateLegacyTimestamps(conn, 'settings'); } catch (e) { }
+    return conn;
+  }
   const fp = file || path.join(DATA_DIR, 'tenants', `tenant-${key}.sqlite`);
   fs.mkdirSync(path.dirname(fp), { recursive: true });
   const conn = new Database(fp);
@@ -5283,7 +5310,7 @@ function beasiswaSyncAll() {
 }
 
 module.exports = {
-  db, mainDb, DB_PATH, SAAS_DB_PATH, DEMO_DB_PATH, runAsDemo, ensureDemoDb, resetDemoDb, isDemoContext,
+  db, mainDb, DB_PATH, SAAS_DB_PATH, DEMO_DB_PATH, DATABASE_URL, IS_POSTGRES, dumpPostgresSql, runAsDemo, ensureDemoDb, resetDemoDb, isDemoContext,
   rootDb, controlDb, runWithMeta, currentMeta, openTenantConn, runAsTenant, currentTenantConn, migrateTenantColumns, ensureTenantUniqueIndexes, createTenantDatabase, DATA_DIR, tableNamesOf,
   registerTimeFns, migrateLegacyTimestamps, TZ_LEGACY_SHIFT_HOURS, dateOffsetISO,
   getSetting, setSetting, settingsAll, logAudit, activeTahun, allTahun, allBku, allBkuRaw, bkuIuranGroups, bkuForIuranGrup, bkuRabRows, bkuRabSummary, autoBku,

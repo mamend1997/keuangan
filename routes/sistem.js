@@ -42,6 +42,7 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, permissionMa
     return "'" + String(v).replace(/'/g, "''") + "'";
   }
   function sqlDump() {
+    if (dbm.IS_POSTGRES) return dbm.dumpPostgresSql(db, 'SIMKEU Sekolah — Export Database');
     return db.transaction(() => {
       const out = [];
       out.push('-- ================================================================');
