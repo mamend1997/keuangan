@@ -70,7 +70,7 @@ def drop_and_create(pg, sqlite, schema, tables, dry_run):
         pk_cols = sorted([(c[5], c[1]) for c in cols if c[5]], key=lambda x: x[0])
         pk_names = [x[1] for x in pk_cols]
         ddl = []
-        for c in cols:
+        for i, c in enumerate(cols):
             cid, name, declared, notnull, default, pk = c
             typ = pg_type(declared)
             if len(pk_cols) == 1 and pk == 1 and re.search(r'\b(INT|INTEGER)\b', (declared or '').upper()):
@@ -83,11 +83,11 @@ def drop_and_create(pg, sqlite, schema, tables, dry_run):
                         line += ' DEFAULT ' + de
             if notnull and not (len(pk_cols) == 1 and pk == 1):
                 line += ' NOT NULL'
+            if len(pk_cols) == 1 and pk == 1:
+                line += ' PRIMARY KEY'
             ddl.append(line)
         if len(pk_names) > 1:
             ddl.append('PRIMARY KEY (' + ','.join(qident(x) for x in pk_names) + ')')
-        elif len(pk_names) == 1:
-            ddl[-1 if ddl else 0] += ' PRIMARY KEY'
         statement = sql.SQL('DROP TABLE IF EXISTS {} CASCADE').format(sql.Identifier(schema, table))
         pg.execute(statement)
         statement = sql.SQL('CREATE TABLE {} ({})').format(
@@ -126,16 +126,21 @@ def copy_tables(pg, sqlite, schema, tables, batch=1000):
             sql.Identifier(schema, table),
             sql.SQL(',').join(sql.Identifier(c) for c in cols)
         )
-        with pg.cursor() as pcur:
-            while True:
-                rows = cur.fetchmany(batch)
-                if not rows:
-                    break
-                execute_values(pcur, insert.as_string(pg), rows, page_size=batch)
+        while True:
+            rows = cur.fetchmany(batch)
+            if not rows:
+                break
+            execute_values(pg, insert.as_string(pg.connection), rows, page_size=batch)
 
 
 def reset_sequences(cur, schema, tables):
     for table in tables:
+        cur.execute(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=%s AND table_name=%s AND column_name='id')",
+            (schema, table)
+        )
+        if not cur.fetchone()[0]:
+            continue
         cur.execute(
             "SELECT pg_get_serial_sequence(%s, %s)",
             ('%s.%s' % (schema, table), 'id')
