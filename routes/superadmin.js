@@ -232,7 +232,7 @@ document.addEventListener('click', function(e){ if(e.target.id==='lb'||e.target.
     const u = saas.findAdmin(email);
     if (!u || !lib.verifyPassword(pass, u.password)) {
       saas.authRecord(identity, false);
-      return res.redirect(req.BASE + '/super-admin/login?err=' + encodeURIComponent('Email atau password salah.'));
+      return loginPage(req, res, { err: 'Email atau password salah.' });
     }
     if (!u.aktif) {
       saas.authRecord(identity, false);

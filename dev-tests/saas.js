@@ -191,7 +191,7 @@ function startFakeSmtp() {
   r = await req('GET', '/super-admin/login');
   ok('halaman login super admin', r.status === 200 && /Super Admin Pusat/.test(r.text));
   r = await req('POST', '/super-admin/login', { email: 'super@simkeu.id', password: 'salah' });
-  ok('login super admin gagal dengan sandi salah', r.status === 303 && /salah/.test(r.loc));
+  ok('login super admin gagal dengan sandi salah menampilkan notifikasi', r.status === 200 && /Email atau password salah\./.test(r.text));
   r = await req('POST', '/super-admin/login', { email: 'super@simkeu.id', password: SAAS_PASS });
   ok('login super admin berhasil', r.status === 303 && r.setCookie.includes('simkeu_saas'), r.status);
   const cs = cookieOf(r.setCookie);
