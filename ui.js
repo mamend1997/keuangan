@@ -369,6 +369,8 @@ function navOrdered(cfg) {
 function layout({ title, sub = '', user, active, base = '', content, query, roleLabel, pendingCount = 0, can, logoStamp = '', taList = [], taId = null, path = '', navHidden = '', navCfg = null, tema = '', appName = 'SIMKEU Sekolah', appSub = '', appLogo = '', appLogoSmall = '', features = null, tenantInfo = null, impersonate = null, announcements = null, mode = 'light', notifs = [], notifCount = 0, ai = null }) {
   // tahun pelajaran yang sedang dibuka (untuk peringatan tanggal transaksi di app.js)
   const taNow = (taList || []).filter(t => String(t.id) === String(taId))[0] || null;
+  pendingCount = Number(pendingCount) || 0;
+  notifCount = Number(notifCount) || 0;
   const initials = (user?.nama || '?').split(' ').map(s => s[0]).slice(0, 2).join('').toUpperCase();
   const hidden = navVisibility(navHidden);
   const linkOf = (i) => {
