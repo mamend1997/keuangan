@@ -1263,13 +1263,16 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
       <div class="card">
         <div class="card-head"><div><h3>Riwayat Pembayaran</h3>${bayar.length ? `<div class="sub">${bayar.length} transaksi</div>` : ''}</div></div>
         ${bayar.length ? `<div class="table-scroll short"><table><thead><tr><th>Tanggal</th><th>Grup</th><th class="num">Jumlah</th><th class="num">Dibayar</th><th>Status</th><th class="right">Aksi</th></tr></thead><tbody>
-          ${bayar.map(b => `<tr><td class="nowrap">${tglID(b.tanggal)}</td><td>${esc(b.grup_nama || '-')}</td>
+          ${bayar.map(b => {
+      const riwayatSuffix = b.grup_jenis === 'bulanan' && b.bulan ? `_${b.bulan}` : '';
+      return `<tr><td class="nowrap">${tglID(b.tanggal)}</td><td>${esc(b.grup_nama || '-')}</td>
             <td class="num">${rupiah(b.jumlah)}</td><td class="num t-strong">${rupiah(b.dibayar)}</td>
             <td>${bayarStatusBadge(b.status, b.sumber)}</td>
             <td class="right nowrap">
-              <button class="btn btn-sm" data-open="mRiwayat${b.tagihan_id}">${ui.icon('clock')}Riwayat</button>
+              <button class="btn btn-sm" data-open="mRiwayat${b.tagihan_id}${riwayatSuffix}">${ui.icon('clock')}Riwayat</button>
               <a class="btn btn-sm" target="_blank" href="${c.base}/iuran/kwitansi?ids=${b.id}" title="Cetak kwitansi pembayaran ini">${ui.icon('printer')}</a>
-            </td></tr>`).join('')}
+            </td></tr>`;
+    }).join('')}
         </tbody></table></div>` : ui.emptyState('Belum ada pembayaran', 'Klik tombol Bayar pada grup iuran di sebelah kanan.')}
       </div>
     </div>
@@ -1325,26 +1328,36 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
           <td class="num">${rupiah(m.tagihan)}</td><td class="num">${rupiah(m.dibayar)}</td>
           <td class="num t-sub">—</td><td class="num">${rupiah(m.sisa)}</td>
           <td class="right nowrap">
-            <button type="button" class="btn btn-sm" data-open="mRiwayat${t.id}" title="Riwayat pembayaran ${esc(t.grup_nama)}" aria-label="Riwayat pembayaran ${esc(t.grup_nama)}">${ui.icon('clock')}</button>
+            <button type="button" class="btn btn-sm" data-open="mRiwayat${t.id}_${m.bulan}" title="Riwayat pembayaran ${esc(label)}" aria-label="Riwayat pembayaran ${esc(label)}">${ui.icon('clock')}</button>
             ${editable && m.sisa > 0 ? `<button type="button" class="btn btn-sm btn-primary" data-open="mBayar${t.id}_${m.bulan}">${ui.icon('coins')}Bayar</button>` : ''}
           </td></tr>
           ${editable && m.sisa > 0 ? late('mBayar' + t.id + '_' + m.bulan, {
           title: 'Form Bayar Iuran — ' + t.grup_nama + ' ' + bulanTahunLabel(m.bulan, taOfGrup(grupObj)),
           body: bayarForm(t, 'fb' + t.id + '_' + m.bulan, m.bulan, m.sisa),
           footer: `<button class="btn" data-close="mBayar${t.id}_${m.bulan}">Batal</button><button class="btn" name="after" value="saja" type="submit" form="fb${t.id}_${m.bulan}">${ui.icon('save')}Simpan Saja</button><button class="btn btn-primary" form="fb${t.id}_${m.bulan}">${ui.icon('save')}Simpan &amp; Cetak Kwitansi</button>`
-        }) : ''}`;
+        }) : ''}${late('mRiwayat' + t.id + '_' + m.bulan, {
+          title: 'Riwayat Pembayaran — ' + t.grup_nama + ' — ' + bulanTahunLabel(m.bulan, taOfGrup(grupObj)),
+          wide: true,
+          body: riwayatHtml(t, c, grupObj, m.bulan)
+        })}`;
       }).join('') : '';
       return rowHtml + monthRows + (!bulanan ? late('mBayar' + t.id, {
         title: 'Form Bayar Iuran — ' + t.grup_nama, body: bayarForm(t, 'fb' + t.id),
         footer: `<button class="btn" data-close="mBayar${t.id}">Batal</button><button class="btn" name="after" value="saja" type="submit" form="fb${t.id}">${ui.icon('save')}Simpan Saja</button><button class="btn btn-primary" form="fb${t.id}">${ui.icon('save')}Simpan &amp; Cetak Kwitansi</button>`
-      }) : '') + late('mRiwayat' + t.id, {
+      }) : '') + (!bulanan ? late('mRiwayat' + t.id, {
         title: 'Riwayat Pembayaran — ' + t.grup_nama, wide: true,
         body: riwayatHtml(t, c, grupObj)
-      });
+      }) : '');
     }).join('')}
         </tbody></table></div>
+        ${editable ? `<div class="trx-selection-bar iuran-item-selection-bar" data-check-action-bar="item" data-check-scope="#fItems" hidden>
+          <div class="trx-selection-count"><b data-check-count="item" data-check-scope="#fItems" aria-live="polite">0</b> item dipilih</div>
+          <div class="trx-selection-actions">
+            <button type="button" class="btn" data-check-none="item" data-check-scope="#fItems">Batal</button>
+            <button type="button" class="btn btn-primary" data-bulk-pay>${ui.icon('coins')}Bayar Item Terpilih</button>
+          </div>
+        </div>` : ''}
         <div class="form-actions">
-          ${editable ? `<button type="button" class="btn btn-primary" data-bulk-pay>${ui.icon('coins')}Bayar Item Terpilih</button>` : ''}
           <button class="btn" formmethod="get" formaction="${c.base}/iuran/data/${s.id}/kwitansi-terpilih" formtarget="_blank">${ui.icon('printer')}Cetak Kwitansi Terpilih</button>
           <button class="btn" formmethod="get" formaction="${c.base}/iuran/data/${s.id}/export-item">${ui.icon('download')}Export Excel Terpilih</button>
         </div>
@@ -1502,10 +1515,15 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
   });
   */
 
-  function riwayatHtml(t, c, grupObj) {
-    const rows = dbm.iuranBayarRows({ tagihanId: t.id });
-    if (!rows.length) return '<div class="empty"><p>Belum ada pembayaran.</p></div>';
+  function riwayatHtml(t, c, grupObj, bulan = null) {
     const ta = taOfGrup(grupObj);
+    const rows = dbm.iuranBayarRows(bulan === null
+      ? { tagihanId: t.id }
+      : { tagihanId: t.id, bulan: Number(bulan) });
+    if (!rows.length) {
+      const pesan = bulan === null ? 'Belum ada pembayaran.' : `Belum ada pembayaran untuk ${bulanTahunLabel(bulan, ta)}.`;
+      return `<div class="empty"><p>${esc(pesan)}</p></div>`;
+    }
     return `<div class="table-wrap"><table><thead><tr><th>No</th><th>Untuk Bulan</th><th class="num">Jumlah</th><th class="num">Potongan</th><th class="num">Total</th><th>Metode</th><th>Status</th><th>Keterangan</th><th>Tanggal Bayar</th><th>Pencatat</th><th class="right">Aksi</th></tr></thead><tbody>
       ${rows.map((b, i) => `<tr><td class="num">${i + 1}</td>
         <td>${b.bulan ? esc(`${t.grup_nama} - ${bulanTahunLabel(b.bulan, ta)}`) : '<span class="t-sub">Gabungan semua bulan</span>'}</td>

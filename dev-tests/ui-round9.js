@@ -117,6 +117,14 @@ const today = new Date().toISOString().slice(0, 10);
     ok('ceklis item per bulan tersedia', boxes >= 24, String(boxes));
     await page.locator('input[name="item"]').nth(8).check();
     await page.locator('input[name="item"]').nth(9).check();
+    const selectionBar = page.locator('[data-check-action-bar="item"]');
+    ok('bar aksi mengambang tampil dengan jumlah item terpilih', await selectionBar.isVisible() &&
+      (await selectionBar.locator('[data-check-count="item"]').textContent()).trim() === '2');
+    await selectionBar.locator('[data-check-none="item"]').click();
+    ok('Batal mengosongkan ceklis dan menyembunyikan bar', !await selectionBar.isVisible() &&
+      await page.locator('input[name="item"]:checked').count() === 0);
+    await page.locator('input[name="item"]').nth(8).check();
+    await page.locator('input[name="item"]').nth(9).check();
     await page.click('[data-bulk-pay]');
     ok('modal bayar item terpilih terbuka', await page.locator('#mBayarItem.show').count() === 1);
     ok('baris item mengikuti ceklis', await page.locator('#mBayarItem tbody tr').count() === 2, String(await page.locator('#mBayarItem tbody tr').count()));
