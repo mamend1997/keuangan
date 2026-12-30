@@ -2340,7 +2340,7 @@ function bkuSaldo(bkuId) {
       + (Number(b.pemasukan_saldo) === 1 ? bkuRegularIncome(bkuId) : 0)
       - Number(r.keluar || 0);
   }
-  return Number(b.saldo_awal || 0) + r.masuk - r.keluar;
+  return Number(b.saldo_awal || 0) + Number(r.masuk || 0) - Number(r.keluar || 0);
 }
 function bkuTotals(bkuId, from, to) {
   let q = `SELECT COALESCE(SUM(CASE WHEN jenis='pemasukan' THEN nominal ELSE 0 END),0) masuk,
@@ -2382,8 +2382,12 @@ function globalTotals(taId) {
   if (taId) { sql += ' AND b.tahun_ajaran_id=?'; args.push(taId); }
   return db.prepare(sql).get(...args);
 }
-/** ukuran berkas database aplikasi (DB + WAL/SHM) dalam byte */
+/** Ukuran database PostgreSQL atau berkas SQLite beserta WAL/SHM, dalam byte. */
 function dbSizeBytes() {
+  if (IS_POSTGRES) {
+    const row = db.prepare('SELECT pg_database_size(current_database()) AS size').get();
+    return Number(row.size);
+  }
   let total = 0;
   for (const f of [DB_PATH, DB_PATH + '-wal', DB_PATH + '-shm']) {
     try { total += fs.statSync(f).size; } catch (e) { /* berkas belum ada */ }

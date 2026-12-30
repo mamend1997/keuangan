@@ -929,7 +929,7 @@ tr.dragging{opacity:.55}
 .multipick-list .check-all{font-weight:700;color:var(--o-700)}
 html[data-mode="dark"] .multipick-list{background:#1B1730;border-color:var(--line);box-shadow:0 12px 28px rgba(0,0,0,.4)}
 tr.month-row > td{background:#FFFBF6;font-size:12.5px}
-tr.month-row .month-cell{padding-left:26px;color:var(--ink-2)}
+tr.month-row .month-cell{padding-left:12px;color:var(--ink-2)}
 tr.month-row:hover > td{background:#FFF4E9}
 .review-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:14px}
 .review-grid .rv{background:#FFF8F2;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
@@ -1266,6 +1266,7 @@ html[data-mode="dark"] .ai-msg-bot{background:#334155;color:#F8FAFC}
 .iuran-grup-filter .btn{flex:0 0 auto;height:38px}
 .iuran-grup-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 0 auto}
 .iuran-grup-actions .btn{height:38px}
+.iuran-action-label{display:inline;white-space:nowrap}
 @media(max-width:1180px){
   .iuran-grup-toolbar{flex-wrap:wrap}
   .iuran-grup-filter{flex:1 1 100%;width:100%}

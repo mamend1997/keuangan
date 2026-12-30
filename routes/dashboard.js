@@ -139,6 +139,7 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, saas }) => {
     const sisaTxt = store.quota >= 1024 ** 3
       ? (store.sisa / 1024 ** 3).toFixed(1).replace('.', ',') + ' GB'
       : lib.fileSize(store.sisa);
+    const storageTitle = dbm.IS_POSTGRES ? 'Ukuran database PostgreSQL' : 'Ukuran berkas database aplikasi';
 
     // notifikasi antrean posting: iuran hari kemarin/belum diposting + honor ekskul tertunda
     const yr = dbm.dateOffsetISO(-1);   // kemarin menurut jam WIB
@@ -457,7 +458,7 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, saas }) => {
         <div class="dashboard-summary-period">${ui.icon('calendar')} Tahun ajaran ${esc(ta ? ta.nama : '-')}</div>
         <h2>Ringkasan Keuangan</h2>
         <div class="dashboard-summary-school">${esc(c.settings.sekolah_nama || 'Sekolah')}</div>
-        <div class="store-mini" title="Ukuran berkas database aplikasi: ${lib.fileSize(store.used)} dari kuota ${lib.fileSize(store.quota)}">
+        <div class="store-mini" title="${storageTitle}: ${lib.fileSize(store.used)} dari kuota ${lib.fileSize(store.quota)}">
           ${ui.icon('database', 'i-sm')} Sisa penyimpanan <b>${sisaTxt}</b>
           <div class="bar"><i style="width:${Math.max(2, Math.round(store.pct))}%"></i></div>
         </div>

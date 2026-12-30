@@ -67,6 +67,10 @@ const today = new Date().toISOString().slice(0, 10);
   await req('POST', `/iuran/grup/${gSpp.id}/tetapkan`, { kelas_id: kelas.id, siswa_id: [siswa.id] });
   const tagSpp = db.prepare('SELECT * FROM iuran_tagihan WHERE grup_id=?').get(gSpp.id);
   ok('grup SPP 12 bulan & tagihan terbentuk', db.prepare('SELECT COUNT(*) c FROM iuran_nominal WHERE grup_id=?').get(gSpp.id).c === 12 && !!tagSpp);
+  r = await req('GET', `/iuran?ta=${ta.id}`);
+  ok('aksi grup menampilkan teks Detail dan Publik', /iuran-action-label">Detail<\/span>/.test(r.text) && /iuran-action-label">Publik<\/span>/.test(r.text));
+  r = await req('GET', `/iuran/data?ta=${ta.id}`);
+  ok('aksi Data Iuran menampilkan teks Detail dan WA', /iuran-action-label">Detail<\/span>/.test(r.text) && /iuran-action-label">WA<\/span>/.test(r.text));
 
   /* ================= 1. RINCIAN IURAN BULANAN (Juli … Juni) ================= */
   r = await req('GET', `/iuran/bulanan?ta=${ta.id}`);
@@ -79,6 +83,9 @@ const today = new Date().toISOString().slice(0, 10);
   ok('detail siswa menampilkan 12 baris bulan (month-row)', (r.text.match(/class="month-row/g) || []).length === 12,
     String((r.text.match(/class="month-row/g) || []).length));
   ok('detail siswa memuat label Juli & Juni', /Iuran SPP - Juli/.test(r.text) && /Iuran SPP - Juni/.test(r.text));
+  const monthRowsHtml = (r.text.match(/<tr class="month-row[^"]*"[\s\S]*?<\/tr>/g) || []).join('');
+  ok('detail bulanan hanya menampilkan baris per bulan', !/Bayar Semua Bulan/.test(r.text) && !/↳/.test(monthRowsHtml));
+  ok('kolom Jenis di detail iuran dihilangkan', !/<th>Grup Iuran \/ Bulan<\/th><th>Jenis<\/th>/.test(r.text));
 
   /* ================= 2. ANTREAN POSTING: NON-BKU ================= */
   // pembayaran pending (masuk antrean) untuk 2 bulan

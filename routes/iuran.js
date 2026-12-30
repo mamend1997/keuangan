@@ -386,8 +386,8 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
         <td>${g.aktif ? ui.badge('Aktif', 'green') : ui.badge('Non-Aktif', 'gray')}</td>
         <td class="nowrap">${g.is_public ? ui.badge('Aktif', 'green') : ui.badge('Privat', 'gray')}</td>
         <td class="right nowrap">
-          <a class="btn btn-sm" href="${c.base}/iuran/grup/${g.id}">${ui.icon('eye')}Detail</a>
-          ${editable ? `<button class="btn btn-sm ${g.is_public ? 'btn-soft' : ''}" data-open="mPubG${g.id}" title="Pengaturan tautan publik">${ui.icon('link')}Publik</button>` : ''}
+          <a class="btn btn-sm" href="${c.base}/iuran/grup/${g.id}">${ui.icon('eye')}<span class="iuran-action-label">Detail</span></a>
+          ${editable ? `<button class="btn btn-sm ${g.is_public ? 'btn-soft' : ''}" data-open="mPubG${g.id}" title="Pengaturan tautan publik">${ui.icon('link')}<span class="iuran-action-label">Publik</span></button>` : ''}
           ${editable ? `<button class="btn btn-sm btn-icon" data-open="mEd${g.id}" title="Edit">${ui.icon('edit')}</button>` : ''}
           ${c.can('iuran', 'delete') ? `<form method="post" action="${c.base}/iuran/delete" style="display:inline" data-confirm="Hapus grup iuran ${esc(g.nama)} beserta tagihannya?"><input type="hidden" name="id" value="${g.id}"><button class="btn btn-sm btn-danger">${ui.icon('trash')}</button></form>` : ''}
         </td></tr>
@@ -1023,11 +1023,11 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
         <td class="num">${rupiah(r.potongan)}</td>
         <td class="num" style="color:${r.sisa > 0 ? 'var(--red)' : 'var(--green)'}">${rupiah(r.sisa)}</td>
         <td class="right nowrap">
-          <a class="btn btn-sm" href="${c.base}/iuran/data/${r.siswa_id}?ta=${d.taId || ''}">${ui.icon('eye')}Detail</a>
+          <a class="btn btn-sm" href="${c.base}/iuran/data/${r.siswa_id}?ta=${d.taId || ''}">${ui.icon('eye')}<span class="iuran-action-label">Detail</span></a>
           <a class="btn btn-sm" target="_blank" href="${c.base}/iuran/data/${r.siswa_id}/tagihan.pdf?ta=${d.taId || ''}" title="Cetak tagihan PDF siswa">${ui.icon('printer')}</a>
           ${editable && r.sisa > 0 ? `<button type="button" class="btn btn-sm wa-icon-btn" data-wa-single="${r.siswa_id}"
             data-wa-nama="${esc(r.nama)}" data-wa-kelas="${esc(r.kelas || '')}"
-            title="${r.parent_phone ? 'Kirim WA pengingat ke orang tua' : 'Nomor HP orang tua belum diisi'}">${ui.icon('whatsapp')}WA</button>` : ''}
+            title="${r.parent_phone ? 'Kirim WA pengingat ke orang tua' : 'Nomor HP orang tua belum diisi'}">${ui.icon('whatsapp')}<span class="iuran-action-label">WA</span></button>` : ''}
         </td>
       </tr>`).join('')}
       </tbody><tfoot><tr><td colspan="4">TOTAL</td>
@@ -1278,7 +1278,7 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
         <input type="hidden" name="back" value="/iuran/data/${s.id}?ta=${taSel ? taSel.id : ''}">
         <div class="table-scroll"><table><thead><tr>
           <th style="width:36px"><input type="checkbox" data-check-all-box="item" title="Pilih semua item"></th>
-          <th>Grup Iuran / Bulan</th><th>Jenis</th><th>Status</th><th>Tanggal Bayar</th><th class="num">Jumlah</th>
+          <th>Grup Iuran / Bulan</th><th>Status</th><th>Tanggal Bayar</th><th class="num">Jumlah</th>
           <th class="num">Sudah Dibayar</th><th class="num">Potongan</th><th class="num">Belum Dibayar</th><th class="right">Aksi</th>
         </tr></thead><tbody>
         ${tags.map(t => {
@@ -1291,17 +1291,16 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
       const targetBku = targetBkuByGrup.get(Number(t.grup_id));
       const targetBkuId = targetBku ? targetBku.id : '';
       const nonBkuAllowed = !targetBkuId || dbm.bkuIncomeEnabled(targetBkuId);
-      const rowHtml = `<tr class="${lockedTag ? 'row-locked' : ''}">
-            <td>${bulanan ? '' : `<input type="checkbox" name="item" value="g:${t.id}" data-label="${esc(t.grup_nama)}" data-sisa="${Number(t.sisa) || 0}" data-bku="${targetBkuId}" data-bku-label="${esc(targetBku ? targetBku.nama : '')}" data-nonbku-allowed="${nonBkuAllowed ? '1' : '0'}">`}</td>
-            <td class="t-strong">${esc(t.grup_nama)}${bulanan ? `<div class="t-sub">${det.filter(m => m.status !== 'lunas').map(m => esc(`${t.grup_nama} - ${bulanTahunLabel(m.bulan, taOfGrup(grupObj))}`)).join(' · ') || 'semua bulan lunas'}</div>` : ''}</td>
-            <td>${GROUP_LABEL[t.grup_jenis]}</td>
+      const rowHtml = bulanan ? '' : `<tr class="${lockedTag ? 'row-locked' : ''}">
+            <td><input type="checkbox" name="item" value="g:${t.id}" data-label="${esc(t.grup_nama)}" data-sisa="${Number(t.sisa) || 0}" data-bku="${targetBkuId}" data-bku-label="${esc(targetBku ? targetBku.nama : '')}" data-nonbku-allowed="${nonBkuAllowed ? '1' : '0'}"></td>
+            <td class="t-strong">${esc(t.grup_nama)}</td>
             <td>${statusBadge(t.status)}${lockedTag ? '<div class="lock-note" style="margin-top:4px">Beasiswa · potongan otomatis</div>' : ''}</td>
             <td class="nowrap">${last ? tglID(last) : '-'}</td>
             <td class="num">${rupiah(t.nominal)}</td><td class="num">${rupiah(t.terbayar)}</td>
             <td class="num">${rupiah(t.total_potongan)}</td><td class="num">${rupiah(t.sisa)}</td>
             <td class="right nowrap">
               <button type="button" class="btn btn-sm" data-open="mRiwayat${t.id}">${ui.icon('clock')}Riwayat</button>
-              ${editable && t.sisa > 0 ? `<button type="button" class="btn btn-sm btn-primary" data-open="mBayar${t.id}">${ui.icon('coins')}${bulanan ? 'Bayar Semua Bulan' : 'Bayar'}</button>` : ''}
+              ${editable && t.sisa > 0 ? `<button type="button" class="btn btn-sm btn-primary" data-open="mBayar${t.id}">${ui.icon('coins')}Bayar</button>` : ''}
             </td></tr>`;
       // rincian per bulan (grup bulanan): deret LENGKAP Juli … Juni, masing-masing bisa dibayar sendiri
       const detMap = new Map(det.map(m => [m.bulan, m]));
@@ -1311,8 +1310,7 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
         if (!m) {
           return `<tr class="month-row row-muted${lockedTag ? ' row-locked' : ''}">
             <td></td>
-            <td class="month-cell">↳ <b>${esc(label)}</b></td>
-            <td class="t-sub">Bulanan</td>
+            <td class="month-cell"><b>${esc(label)}</b></td>
             <td><span class="badge gray plain">Tidak ditagihkan</span></td>
             <td class="t-sub">—</td><td class="num t-sub">—</td><td class="num t-sub">—</td>
             <td class="num t-sub">—</td><td class="num t-sub">—</td><td></td></tr>`;
@@ -1321,8 +1319,7 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
           || payments.map(p => p.tanggal).sort().pop() : null;
         return `<tr class="month-row${lockedTag ? ' row-locked' : ''}">
           <td><input type="checkbox" name="item" value="m:${t.id}:${m.bulan}" data-label="${esc(label)}" data-sisa="${Number(m.sisa) || 0}" data-bku="${targetBkuId}" data-bku-label="${esc(targetBku ? targetBku.nama : '')}" data-nonbku-allowed="${nonBkuAllowed ? '1' : '0'}"></td>
-          <td class="month-cell">↳ <b>${esc(label)}</b></td>
-          <td class="t-sub">Bulanan</td>
+          <td class="month-cell"><b>${esc(label)}</b></td>
           <td>${statusBadge(m.status)}</td>
           <td class="nowrap t-sub">${lastM ? tglID(lastM) : '-'}</td>
           <td class="num">${rupiah(m.tagihan)}</td><td class="num">${rupiah(m.dibayar)}</td>
@@ -1337,10 +1334,10 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
           footer: `<button class="btn" data-close="mBayar${t.id}_${m.bulan}">Batal</button><button class="btn" name="after" value="saja" type="submit" form="fb${t.id}_${m.bulan}">${ui.icon('save')}Simpan Saja</button><button class="btn btn-primary" form="fb${t.id}_${m.bulan}">${ui.icon('save')}Simpan &amp; Cetak Kwitansi</button>`
         }) : ''}`;
       }).join('') : '';
-      return rowHtml + monthRows + late('mBayar' + t.id, {
+      return rowHtml + monthRows + (!bulanan ? late('mBayar' + t.id, {
         title: 'Form Bayar Iuran — ' + t.grup_nama, body: bayarForm(t, 'fb' + t.id),
         footer: `<button class="btn" data-close="mBayar${t.id}">Batal</button><button class="btn" name="after" value="saja" type="submit" form="fb${t.id}">${ui.icon('save')}Simpan Saja</button><button class="btn btn-primary" form="fb${t.id}">${ui.icon('save')}Simpan &amp; Cetak Kwitansi</button>`
-      }) + late('mRiwayat' + t.id, {
+      }) : '') + late('mRiwayat' + t.id, {
         title: 'Riwayat Pembayaran — ' + t.grup_nama, wide: true,
         body: riwayatHtml(t, c, grupObj)
       });
