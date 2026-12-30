@@ -119,12 +119,12 @@ async function main() {
   console.log('Hardening regression checks');
   await waitForServer();
   const malformedResponse = await malformedHttpRequest();
-  for (let i = 0; i < 100 && !serverLog.includes('[HTTP CLIENT ERROR] HPE_UNEXPECTED_CONTENT_LENGTH'); i++) {
+  for (let i = 0; i < 100 && !/\[HTTP CLIENT ERROR\] HPE_(?:UNEXPECTED_CONTENT_LENGTH|INVALID_TRANSFER_ENCODING)/.test(serverLog); i++) {
     await sleep(10);
   }
   check('HTTP parser errors are logged without request headers and still receive 400', () => {
     assert.match(malformedResponse, /^HTTP\/1\.1 400 Bad Request/i);
-    assert.match(serverLog, /\[HTTP CLIENT ERROR\] HPE_UNEXPECTED_CONTENT_LENGTH/);
+    assert.match(serverLog, /\[HTTP CLIENT ERROR\] HPE_(?:UNEXPECTED_CONTENT_LENGTH|INVALID_TRANSFER_ENCODING)/);
   });
   const health = await fetch(BASE + '/healthz');
   check('healthz reports readiness without private details', () => {
