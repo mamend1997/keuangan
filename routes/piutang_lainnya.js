@@ -482,8 +482,8 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
     if (!guard(req, res, MODUL, 'delete')) return;
     const k = dbm.piutangKategoriById(req.body.id);
     if (!k) return res.redirect(back(req) + '?err=' + encodeURIComponent('Kategori tidak ditemukan.'));
-    const n = db.prepare('SELECT COUNT(*) c FROM piutang_lainnya WHERE kategori_id=?').get(k.id).c;
-    if (n) return res.redirect(back(req) + '?err=' + encodeURIComponent(`Kategori "${k.nama}" masih memiliki ${n} tagihan — hapus atau pindahkan tagihannya terlebih dahulu.`));
+    const n = Number(db.prepare('SELECT COUNT(*) c FROM piutang_lainnya WHERE kategori_id=?').get(k.id).c || 0);
+    if (n > 0) return res.redirect(back(req) + '?err=' + encodeURIComponent(`Kategori "${k.nama}" masih memiliki ${n} tagihan — hapus atau pindahkan tagihannya terlebih dahulu.`));
     dbm.trashAdd('piutang_kategori', k, { user: req.user, label: `Kategori piutang lainnya ${k.nama}` });
     db.prepare('DELETE FROM piutang_kategori WHERE id=?').run(k.id);
     dbm.logAudit(req.user, 'HAPUS', MODUL, `Hapus kategori piutang lainnya ${k.nama}`);

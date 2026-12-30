@@ -134,8 +134,8 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
 
   post('/program-keahlian/delete', (req, res) => {
     guard(req, res, 'program', 'delete');
-    const n = db.prepare('SELECT COUNT(*) c FROM kelas WHERE program_id=?').get(req.body.id).c;
-    if (n) return res.redirect(req.BASE + '/program-keahlian?err=' + encodeURIComponent('Program masih dipakai ' + n + ' kelas — pindahkan kelas terlebih dahulu.'));
+    const n = Number(db.prepare('SELECT COUNT(*) c FROM kelas WHERE program_id=?').get(req.body.id).c || 0);
+    if (n > 0) return res.redirect(req.BASE + '/program-keahlian?err=' + encodeURIComponent('Program masih dipakai ' + n + ' kelas — pindahkan kelas terlebih dahulu.'));
     const p = db.prepare('SELECT * FROM program_keahlian WHERE id=?').get(req.body.id);
     db.prepare('DELETE FROM program_keahlian WHERE id=?').run(req.body.id);
     dbm.logAudit(req.user, 'HAPUS', 'program', `Hapus program ${p ? p.nama : req.body.id}`);
@@ -245,9 +245,10 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
 
   post('/kelas/delete', (req, res) => {
     guard(req, res, 'kelas', 'delete');
-    const n = db.prepare('SELECT COUNT(*) c FROM siswa_penempatan WHERE kelas_id=?').get(req.body.id).c
-      + db.prepare('SELECT COUNT(*) c FROM siswa WHERE kelas_id=? AND NOT EXISTS (SELECT 1 FROM siswa_penempatan p WHERE p.siswa_id=siswa.id)').get(req.body.id).c;
-    if (n) return res.redirect(req.BASE + '/kelas?err=' + encodeURIComponent('Kelas masih memiliki ' + n + ' siswa — pindahkan siswa terlebih dahulu.'));
+    const placed = Number(db.prepare('SELECT COUNT(*) c FROM siswa_penempatan WHERE kelas_id=?').get(req.body.id).c || 0);
+    const legacy = Number(db.prepare('SELECT COUNT(*) c FROM siswa WHERE kelas_id=? AND NOT EXISTS (SELECT 1 FROM siswa_penempatan p WHERE p.siswa_id=siswa.id)').get(req.body.id).c || 0);
+    const n = placed + legacy;
+    if (n > 0) return res.redirect(req.BASE + '/kelas?err=' + encodeURIComponent('Kelas masih memiliki ' + n + ' siswa — pindahkan siswa terlebih dahulu.'));
     const k = db.prepare('SELECT * FROM kelas WHERE id=?').get(req.body.id);
     db.prepare('DELETE FROM kelas WHERE id=?').run(req.body.id);
     dbm.logAudit(req.user, 'HAPUS', 'kelas', `Hapus kelas ${k ? k.nama : req.body.id}`);

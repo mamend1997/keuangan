@@ -50,6 +50,40 @@ const today = new Date().toISOString().slice(0, 10);
   const db = new Database(DB);
   const taA = db.prepare('SELECT * FROM tahun_ajaran ORDER BY id LIMIT 1').get();
 
+  r = await req('GET', '/assets/app.css?v=test');
+  const confirmZ = Number((r.text.match(/\.modal\.app-confirm\s*\{[^}]*z-index:\s*(\d+)/) || [])[1] || 0);
+  ok('konfirmasi hapus berada di atas modal', r.status === 200 && confirmZ > 10000, String(confirmZ));
+
+  const coaCategory = db.prepare('SELECT kategori FROM coa ORDER BY id LIMIT 1').get();
+  if (coaCategory) {
+    let coaCode = '9.9.97';
+    let coaSuffix = 97;
+    while (db.prepare('SELECT 1 FROM coa WHERE kode=?').get(coaCode)) coaCode = `9.9.${++coaSuffix}`;
+    r = await req('POST', '/coa/save', { kode: coaCode, nama: 'Akun Uji Tanpa Referensi', kategori: coaCategory.kategori });
+    const coaTest = db.prepare('SELECT * FROM coa WHERE kode=?').get(coaCode);
+    ok('kode rekening uji dibuat', r.status === 303 && !!coaTest);
+    if (coaTest) {
+      r = await req('POST', '/coa/delete', { id: coaTest.id });
+      ok('kode rekening tanpa referensi bisa dihapus', r.status === 303 && r.loc.includes('ok=') && !db.prepare('SELECT * FROM coa WHERE id=?').get(coaTest.id), r.loc);
+    } else ok('kode rekening tanpa referensi bisa dihapus', false, 'Kode rekening uji gagal dibuat.');
+  } else {
+    ok('kode rekening tanpa referensi bisa dihapus', false, 'Tidak ada kategori CoA bawaan untuk pengujian.');
+  }
+
+  r = await req('POST', '/program-keahlian/save', { nama: 'Program Uji Tanpa Kelas' });
+  const programKosong = db.prepare("SELECT * FROM program_keahlian WHERE nama='Program Uji Tanpa Kelas'").get();
+  if (programKosong) {
+    r = await req('POST', '/program-keahlian/delete', { id: programKosong.id });
+    ok('program tanpa kelas bisa dihapus', r.status === 303 && r.loc.includes('ok=') && !db.prepare('SELECT * FROM program_keahlian WHERE id=?').get(programKosong.id), r.loc);
+  } else ok('program tanpa kelas bisa dihapus', false, 'Program uji gagal dibuat.');
+
+  r = await req('POST', '/kelas/save', { nama: 'KELAS UJI TANPA SISWA', tingkat: 'X', tahun_ajaran_id: taA.id });
+  const kelasKosong = db.prepare("SELECT * FROM kelas WHERE nama='KELAS UJI TANPA SISWA'").get();
+  if (kelasKosong) {
+    r = await req('POST', '/kelas/delete', { id: kelasKosong.id });
+    ok('kelas tanpa siswa bisa dihapus', r.status === 303 && r.loc.includes('ok=') && !db.prepare('SELECT * FROM kelas WHERE id=?').get(kelasKosong.id), r.loc);
+  } else ok('kelas tanpa siswa bisa dihapus', false, 'Kelas uji gagal dibuat.');
+
   /* ================= A. MUTASI KELAS LINTAS TAHUN PELAJARAN ================= */
   r = await req('POST', '/tahun-ajaran/save', { nama: '2099/2100', tanggal_mulai: '2099-07-01', tanggal_selesai: '2100-06-30' });
   ok('tambah TA tujuan', r.status === 303);
@@ -175,7 +209,10 @@ const today = new Date().toISOString().slice(0, 10);
   // pembayaran gabungan (dua tagihan nama sama)
   await req('POST', '/piutang-lainnya/save', { kategori_id: kat2.id, nama: 'Budi Uji', tanggal: today, nominal: '200000', keterangan: 'Tagihan kedua' });
   const tag2 = db.prepare("SELECT * FROM piutang_lainnya WHERE kategori_id=? ORDER BY id DESC LIMIT 1").get(kat2.id);
-  const totalSisa = db.prepare(`SELECT COALESCE(SUM(MAX(COALESCE(p.nominal,0) - COALESCE((SELECT SUM(x.nominal) FROM piutang_lainnya_bayar x WHERE x.piutang_id=p.id),0),0)),0) s
+  const totalSisa = db.prepare(`SELECT COALESCE(SUM(CASE WHEN COALESCE(p.nominal,0) -
+    COALESCE((SELECT SUM(x.nominal) FROM piutang_lainnya_bayar x WHERE x.piutang_id=p.id),0) > 0
+    THEN COALESCE(p.nominal,0) - COALESCE((SELECT SUM(x.nominal) FROM piutang_lainnya_bayar x WHERE x.piutang_id=p.id),0)
+    ELSE 0 END),0) s
     FROM piutang_lainnya p WHERE lower(trim(p.nama))='budi uji'`).get().s;
   r = await req('POST', '/piutang-lainnya/bayar-gabungan', { nama: 'Budi Uji', nominal: String(totalSisa), tanggal_bayar: today, metode: 'tunai' });
   ok('bayar gabungan', r.status === 303 && decodeURIComponent(r.loc).includes('LUNAS'));
@@ -189,12 +226,14 @@ const today = new Date().toISOString().slice(0, 10);
 
   // sakelar aset riil
   await req('POST', '/piutang-lainnya/save', { kategori_id: kat.id, nama: 'Citra Uji', tanggal: today, nominal: '750000' });
-  const katSisa = () => Number(db.prepare(`SELECT COALESCE(SUM(MAX(COALESCE(p.nominal,0) - COALESCE((SELECT SUM(x.nominal) FROM piutang_lainnya_bayar x WHERE x.piutang_id=p.id),0),0)),0) s
-    FROM piutang_lainnya p WHERE p.kategori_id=?`).get(kat.id).s || 0);
+  const katSisa = () => Number(db.prepare(`SELECT COALESCE(SUM(CASE WHEN COALESCE(p.nominal,0) -
+    COALESCE((SELECT SUM(x.nominal) FROM piutang_lainnya_bayar x WHERE x.piutang_id=p.id),0) > 0
+    THEN COALESCE(p.nominal,0) - COALESCE((SELECT SUM(x.nominal) FROM piutang_lainnya_bayar x WHERE x.piutang_id=p.id),0)
+    ELSE 0 END),0) s FROM piutang_lainnya p WHERE p.kategori_id=?`).get(kat.id).s || 0);
   ok('sisa kategori dihitung', katSisa() >= 750000);
 
   r = await req('GET', '/aset');
-  ok('aset menampilkan baris piutang lainnya', r.text.includes('Piutang Lainnya — Dana Talangan Kegiatan'));
+  ok('aset riil bisa dibuka dan menampilkan piutang lainnya', r.status === 200 && r.text.includes('Piutang Lainnya — Dana Talangan Kegiatan'));
   r = await req('POST', '/piutang-lainnya/kategori/toggle', { id: kat.id });
   ok('toggle kategori → sembunyikan dari aset', r.status === 303 && Number(db.prepare('SELECT tampil_aset FROM piutang_kategori WHERE id=?').get(kat.id).tampil_aset) === 0);
   r = await req('GET', '/aset');

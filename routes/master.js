@@ -1457,7 +1457,7 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, uploadMedia,
         ${c.can('coa', 'create') ? ui.openModalBtn('mAdd_' + k, 'Tambah Kode', 'btn btn-sm') : ''}</div>
         ${list.length ? `<div class="table-wrap sticky-head"><table><thead><tr><th style="width:120px">Kode</th><th>Nama Rekening</th><th class="num">Transaksi</th><th class="right">Aksi</th></tr></thead><tbody>
         ${list.map(r => {
-        const n = db.prepare('SELECT COUNT(*) c FROM transaksi WHERE coa_id=?').get(r.id).c;
+        const n = Number(db.prepare('SELECT COUNT(*) c FROM transaksi WHERE coa_id=?').get(r.id).c || 0);
         return `<tr><td class="mono t-strong">${esc(r.kode)}</td><td>${esc(r.nama)}</td><td class="num">${n}</td>
           <td class="right nowrap">${c.can('coa', 'edit') ? `<button class="btn btn-sm btn-icon" data-open="mE${r.id}">${ui.icon('edit')}</button>` : ''}
           ${c.can('coa', 'delete') ? `<form method="post" action="${c.base}/coa/delete" style="display:inline" data-confirm="Hapus kode rekening ${esc(r.kode)}?"><input type="hidden" name="id" value="${r.id}"><button class="btn btn-sm btn-danger">${ui.icon('trash')}</button></form>` : ''}</td></tr>
@@ -1486,8 +1486,8 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, uploadMedia,
     const { id, kode, nama, kategori } = req.body;
     if (!kode || !nama || !kategori) return res.redirect(req.BASE + '/coa?err=' + encodeURIComponent('Semua kolom wajib diisi.'));
     if (id && !dbm.COA_EXPENSE_KATEGORI.includes(kategori)) {
-      const usedInRab = db.prepare('SELECT COUNT(*) c FROM bku_rab WHERE coa_id=?').get(id).c;
-      if (usedInRab) return res.redirect(req.BASE + '/coa?err=' + encodeURIComponent('Kategori rekening tidak dapat diubah karena sudah dipakai pada RAB BKU.'));
+      const usedInRab = Number(db.prepare('SELECT COUNT(*) c FROM bku_rab WHERE coa_id=?').get(id).c || 0);
+      if (usedInRab > 0) return res.redirect(req.BASE + '/coa?err=' + encodeURIComponent('Kategori rekening tidak dapat diubah karena sudah dipakai pada RAB BKU.'));
     }
     if (id) db.prepare('UPDATE coa SET kode=?,nama=?,kategori=? WHERE id=?').run(kode, nama, kategori, id);
     else db.prepare('INSERT INTO coa (kode,nama,kategori,aktif) VALUES (?,?,?,1)').run(kode, nama, kategori);
@@ -1497,10 +1497,10 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, uploadMedia,
 
   post('/coa/delete', (req, res) => {
     if (!guard(req, res, 'coa', 'delete')) return;
-    const used = db.prepare('SELECT COUNT(*) c FROM transaksi WHERE coa_id=?').get(req.body.id).c;
-    if (used) return res.redirect(req.BASE + '/coa?err=' + encodeURIComponent('Kode rekening sudah dipakai transaksi, tidak bisa dihapus.'));
-    const usedInRab = db.prepare('SELECT COUNT(*) c FROM bku_rab WHERE coa_id=?').get(req.body.id).c;
-    if (usedInRab) return res.redirect(req.BASE + '/coa?err=' + encodeURIComponent('Kode rekening sudah dipakai pada RAB BKU, tidak bisa dihapus.'));
+    const used = Number(db.prepare('SELECT COUNT(*) c FROM transaksi WHERE coa_id=?').get(req.body.id).c || 0);
+    if (used > 0) return res.redirect(req.BASE + '/coa?err=' + encodeURIComponent('Kode rekening sudah dipakai transaksi, tidak bisa dihapus.'));
+    const usedInRab = Number(db.prepare('SELECT COUNT(*) c FROM bku_rab WHERE coa_id=?').get(req.body.id).c || 0);
+    if (usedInRab > 0) return res.redirect(req.BASE + '/coa?err=' + encodeURIComponent('Kode rekening sudah dipakai pada RAB BKU, tidak bisa dihapus.'));
     const r = db.prepare('SELECT * FROM coa WHERE id=?').get(req.body.id);
     db.prepare('DELETE FROM coa WHERE id=?').run(req.body.id);
     dbm.logAudit(req.user, 'HAPUS', 'coa', `Menghapus kode rekening ${r ? r.kode + ' ' + r.nama : req.body.id}`);

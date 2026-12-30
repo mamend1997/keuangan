@@ -2732,10 +2732,13 @@ function piutangKategoriList(opts = {}) {
   const rows = db.prepare(`SELECT * FROM piutang_kategori${opts.aktifOnly ? ' WHERE aktif=1' : ''} ORDER BY urutan, nama`).all();
   return rows.map(k => ({
     ...k,
-    jumlah: db.prepare('SELECT COUNT(*) c FROM piutang_lainnya WHERE kategori_id=?').get(k.id).c,
-    sisa: Number(db.prepare(`SELECT COALESCE(SUM(MAX(COALESCE(p.nominal,0) -
-        COALESCE((SELECT SUM(x.nominal) FROM piutang_lainnya_bayar x WHERE x.piutang_id=p.id),0),0)),0) s
-      FROM piutang_lainnya p WHERE p.kategori_id=?`).get(k.id).s || 0)
+    jumlah: Number(db.prepare('SELECT COUNT(*) c FROM piutang_lainnya WHERE kategori_id=?').get(k.id).c || 0),
+    sisa: Number(db.prepare(`SELECT COALESCE(SUM(CASE WHEN COALESCE(p.nominal,0) - COALESCE(b.dibayar,0) > 0
+        THEN COALESCE(p.nominal,0) - COALESCE(b.dibayar,0)
+        ELSE 0 END),0) s
+      FROM piutang_lainnya p
+      LEFT JOIN (SELECT piutang_id, SUM(nominal) dibayar FROM piutang_lainnya_bayar GROUP BY piutang_id) b ON b.piutang_id=p.id
+      WHERE p.kategori_id=?`).get(k.id).s || 0)
   }));
 }
 function piutangKategoriById(id) { return db.prepare('SELECT * FROM piutang_kategori WHERE id=?').get(id); }
