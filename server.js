@@ -120,6 +120,7 @@ function readBody(req) {
     req.on('end', () => {
       req.__bodyBytes = size;
       const buf = Buffer.concat(chunks);
+      req.__rawBody = buf;
       const ct = String(req.headers['content-type'] || '');
       if (ct.includes('application/json')) {
         try { resolve(JSON.parse(buf.toString('utf8') || '{}')); } catch (e) { resolve({}); }
@@ -156,6 +157,10 @@ function logPostBody(req, pathname) {
  * (HMAC dihitung dari body yang dikirim gateway, bukan hasil JSON.parse).
  */
 function readRawBody(req, limit = 2 * 1024 * 1024) {
+  if (Buffer.isBuffer(req.__rawBody)) {
+    if (req.__rawBody.length > limit) return Promise.reject(new Error('Ukuran data terlalu besar.'));
+    return Promise.resolve(req.__rawBody.toString('utf8'));
+  }
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
@@ -164,7 +169,11 @@ function readRawBody(req, limit = 2 * 1024 * 1024) {
       if (size > limit) { reject(new Error('Ukuran data terlalu besar.')); req.destroy(); return; }
       chunks.push(c);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => {
+      req.__bodyBytes = size;
+      req.__rawBody = Buffer.concat(chunks);
+      resolve(req.__rawBody.toString('utf8'));
+    });
     req.on('error', reject);
   });
 }
@@ -1005,12 +1014,30 @@ const server = http.createServer(async (req, res) => {
   const base = String(req.headers['x-public-base-path'] || '').replace(/\/$/, '');
   req.BASE = base;
   let url;
-  try { url = new URL(req.url, 'http://localhost'); } catch (e) { return makeRes(res).html('Bad request', 400); }
+  try { url = new URL(req.url, 'http://localhost'); } catch (e) {
+    if (['POST', 'PUT', 'PATCH'].includes(req.method)) req.resume();
+    return makeRes(res).html('Bad request', 400);
+  }
   const pathname0 = decodeURIComponent(url.pathname);
   req.query = url.searchParams;
+  const R = makeRes(res);
+  req.body = {};
   if (req.method === 'POST') {
     const safePath = String(pathname0 || '').replace(/[\r\n\t]+/g, ' ').slice(0, 200);
     console.info(`[HTTP POST FRAME] ${safePath} peer=${httpPeer(req)} http=${req.httpVersion} content-length=${req.headers['content-length'] || 'absent'} transfer-encoding=${req.headers['transfer-encoding'] || 'absent'}`);
+  }
+  if (['POST', 'PUT', 'PATCH'].includes(req.method)) {
+    try {
+      if (['/pay/callback', '/api/webhook/kasera', '/pay/webhook/kasera', '/portal/pay/callback'].includes(pathname0)) {
+        const raw = await readRawBody(req);
+        req.body = bodyOfRaw(raw, req.headers['content-type']);
+      } else {
+        req.body = await readBody(req);
+      }
+      if (req.method === 'POST') logPostBody(req, pathname0);
+    } catch (err) {
+      return handleError(err, pathname0);
+    }
   }
 
   if (pathname0 === '/healthz' && req.method === 'GET') {
@@ -1045,7 +1072,6 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404); return res.end('not found');
   }
 
-  const R = makeRes(res);
   const session = readSession(req);
   const isSuperPath = pathname0 === '/super-admin' || pathname0.startsWith('/super-admin/');
 
@@ -1216,11 +1242,6 @@ const server = http.createServer(async (req, res) => {
       req.saasSession = saasRow && saasRow.kind === 'saas' ? saasRow : null;
       req.mfaSession = setupRow && setupRow.kind === 'saas_mfa_setup' ? setupRow : null;
       req.saasUser = req.saasSession ? saas.adminById(req.saasSession.user_id) : null;
-      req.body = {};
-      if (['POST', 'PUT', 'PATCH'].includes(req.method)) {
-        req.body = await readBody(req);
-        if (req.method === 'POST') logPostBody(req, pathname0);
-      }
       if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)
         && (req.saasSession || req.mfaSession || hasOriginMetadata(req))
         && !isCsrfExempt(pathname0) && !csrfRequestAllowed(req)) {
@@ -1249,11 +1270,6 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
-    req.body = {};
-    if (['POST', 'PUT', 'PATCH'].includes(req.method)) {
-      req.body = await readBody(req);
-      if (req.method === 'POST') logPostBody(req, pathname0);
-    }
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)
       && !session && hasOriginMetadata(req) && !isCsrfExempt(pathname0) && !csrfRequestAllowed(req)) {
       return R.html(renderError(403, 'Permintaan ditolak', 'Asal permintaan tidak sesuai dengan alamat aplikasi.'), 403);

@@ -134,6 +134,22 @@ async function main() {
     assert.match(body, /complete=1\b/);
     assert.ok(!serverLog.includes('probe=1'));
   });
+  const earlyPost = await request('POST', '/assets/missing-test-asset', { probe: '1' });
+  for (let i = 0; i < 100 && !/\[HTTP POST BODY\] \/assets\/missing-test-asset /.test(serverLog); i++) {
+    await sleep(10);
+  }
+  check('POST bodies are consumed before early static-asset responses', () => {
+    assert.strictEqual(earlyPost.status, 404);
+    const body = serverLog.split('\n').find(line => line.startsWith('[HTTP POST BODY] /assets/missing-test-asset '));
+    assert.ok(body);
+    assert.match(body, /bytes=7\b/);
+    assert.match(body, /complete=1\b/);
+    assert.ok(!serverLog.includes('probe=1'));
+  });
+  const rawCallback = await request('POST', '/pay/callback', { probe: '1' });
+  check('Early body parsing preserves raw callback verification and rejection', () => {
+    assert.strictEqual(rawCallback.status, 401);
+  });
   const malformedResponse = await malformedHttpRequest();
   for (let i = 0; i < 100 && !/\[HTTP CLIENT ERROR\] HPE_(?:UNEXPECTED_CONTENT_LENGTH|INVALID_TRANSFER_ENCODING)/.test(serverLog); i++) {
     await sleep(10);
