@@ -25,7 +25,7 @@ const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')]
   env: {
     ...process.env, PORT: String(PORT), DB_PATH: DB, SAAS_DB_PATH: SAAS_DB,
     DEMO_DB_PATH: path.join(TMP, 'demo.db'), SAAS_ADMIN_EMAIL: ADMIN_EMAIL,
-    SAAS_ADMIN_PASSWORD: ADMIN_PASSWORD
+    SAAS_ADMIN_PASSWORD: ADMIN_PASSWORD, APP_BASE_URL: `https://127.0.0.1:${PORT}`
   },
   stdio: ['ignore', 'pipe', 'pipe']
 });
@@ -140,6 +140,10 @@ async function main() {
   });
 
   const origin = BASE;
+  r = await request('POST', '/super-admin/logout', {}, '', `https://127.0.0.1:${PORT}`);
+  check('same-host HTTPS origin remains valid behind a TLS-terminating proxy', () => {
+    assert.strictEqual(r.status, 303);
+  });
   r = await request('POST', '/super-admin/mfa-setup', { code: totp(secretMatch[1]) }, setupCookie, origin);
   const saasCookieValue = cookieValue(r.setCookie, 'simkeu_saas');
   check('TOTP enrollment issues one-time recovery codes and authenticated session', () => {

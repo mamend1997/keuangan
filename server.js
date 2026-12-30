@@ -846,6 +846,11 @@ function isCsrfExempt(pathname) { return CSRF_EXEMPT.has(String(pathname || ''))
 function hasOriginMetadata(req) {
   return !!(req.headers.origin || req.headers.referer || req.headers['sec-fetch-site']);
 }
+function originHost(rawHost, protocol) {
+  const host = String(rawHost || '').split(',')[0].trim();
+  if (!host) return '';
+  try { return new URL(protocol + '://' + host).host.toLowerCase(); } catch (e) { return ''; }
+}
 function csrfRequestAllowed(req) {
   const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
   if (fetchSite === 'cross-site' || fetchSite === 'none') return false;
@@ -853,11 +858,23 @@ function csrfRequestAllowed(req) {
   if (!source) return true;
   try {
     const from = new URL(source);
-    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
-    const proto = String(req.headers['x-forwarded-proto'] || (req.socket && req.socket.encrypted ? 'https' : 'http'))
-      .split(',')[0].trim().toLowerCase();
-    return from.host.toLowerCase() === host.toLowerCase()
-      && from.protocol.replace(':', '').toLowerCase() === proto;
+    const protocol = from.protocol.replace(':', '').toLowerCase();
+    if (!['http', 'https'].includes(protocol)) return false;
+    const configuredBase = String(process.env.APP_BASE_URL || '').trim();
+    if (configuredBase) {
+      try {
+        if (new URL(configuredBase).origin === from.origin) return true;
+      } catch (e) { }
+    }
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    const requestProto = forwardedProto || (req.socket && req.socket.encrypted ? 'https' : 'http');
+    if (requestProto !== protocol) return false;
+
+    const requestHosts = [
+      req.headers['x-forwarded-host'],
+      req.headers.host
+    ];
+    return requestHosts.some(host => originHost(host, protocol) === from.host.toLowerCase());
   } catch (e) {
     return false;
   }
