@@ -995,6 +995,9 @@ const server = http.createServer(async (req, res) => {
   try { url = new URL(req.url, 'http://localhost'); } catch (e) { return makeRes(res).html('Bad request', 400); }
   const pathname0 = decodeURIComponent(url.pathname);
   req.query = url.searchParams;
+  if (req.method === 'POST') {
+    console.info(`[HTTP POST FRAME] ${pathname0} http=${req.httpVersion} content-length=${req.headers['content-length'] || 'absent'} transfer-encoding=${req.headers['transfer-encoding'] || 'absent'}`);
+  }
 
   if (pathname0 === '/healthz' && req.method === 'GET') {
     try {
