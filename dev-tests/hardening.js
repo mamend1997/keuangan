@@ -118,6 +118,22 @@ function malformedHttpRequest() {
 async function main() {
   console.log('Hardening regression checks');
   await waitForServer();
+  await request('POST', '/login', { probe: '1' });
+  for (let i = 0; i < 100 && !/\[HTTP POST BODY\] \/login /.test(serverLog); i++) {
+    await sleep(10);
+  }
+  check('POST diagnostics correlate the socket and body length without logging form contents', () => {
+    const frame = serverLog.split('\n').find(line => line.startsWith('[HTTP POST FRAME] /login '));
+    const body = serverLog.split('\n').find(line => line.startsWith('[HTTP POST BODY] /login '));
+    assert.ok(frame);
+    assert.ok(body);
+    const peer = / peer=([^ ]+)/.exec(frame);
+    assert.ok(peer);
+    assert.ok(body.includes(`peer=${peer[1]}`));
+    assert.match(body, /bytes=7\b/);
+    assert.match(body, /complete=1\b/);
+    assert.ok(!serverLog.includes('probe=1'));
+  });
   const malformedResponse = await malformedHttpRequest();
   for (let i = 0; i < 100 && !/\[HTTP CLIENT ERROR\] HPE_(?:UNEXPECTED_CONTENT_LENGTH|INVALID_TRANSFER_ENCODING)/.test(serverLog); i++) {
     await sleep(10);
