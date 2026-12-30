@@ -1350,13 +1350,6 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
       }) : '');
     }).join('')}
         </tbody></table></div>
-        ${editable ? `<div class="trx-selection-bar iuran-item-selection-bar" data-check-action-bar="item" data-check-scope="#fItems" hidden>
-          <div class="trx-selection-count"><b data-check-count="item" data-check-scope="#fItems" aria-live="polite">0</b> item dipilih</div>
-          <div class="trx-selection-actions">
-            <button type="button" class="btn" data-check-none="item" data-check-scope="#fItems">Batal</button>
-            <button type="button" class="btn btn-primary" data-bulk-pay>${ui.icon('coins')}Bayar Item Terpilih</button>
-          </div>
-        </div>` : ''}
         <div class="form-actions">
           <button class="btn" formmethod="get" formaction="${c.base}/iuran/data/${s.id}/kwitansi-terpilih" formtarget="_blank">${ui.icon('printer')}Cetak Kwitansi Terpilih</button>
           <button class="btn" formmethod="get" formaction="${c.base}/iuran/data/${s.id}/export-item">${ui.icon('download')}Export Excel Terpilih</button>
@@ -1385,7 +1378,14 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
       footer: `<button class="btn" data-close="mBayarItem">Batal</button>
         <button class="btn btn-primary" form="fBulkPay">${ui.icon('save')}Simpan Pembayaran</button>`
     }) : ''}
-    </div>`;
+    </div>
+    ${editable && tags.length ? `<div class="trx-selection-bar iuran-item-selection-bar" data-check-action-bar="item" data-check-scope="#fItems" hidden>
+      <div class="trx-selection-count"><b data-check-count="item" data-check-scope="#fItems" aria-live="polite">0</b> item dipilih</div>
+      <div class="trx-selection-actions">
+        <button type="button" class="btn" data-check-none="item" data-check-scope="#fItems">Batal</button>
+        <button type="button" class="btn btn-primary" data-bulk-pay>${ui.icon('coins')}Bayar Item Terpilih</button>
+      </div>
+    </div>` : ''}`;
     page(req, res, { title: 'Detail Iuran Siswa', sub: 'Tagihan, riwayat & pembayaran', active: 'iuran_data', content });
   });
 

@@ -120,6 +120,17 @@ const today = new Date().toISOString().slice(0, 10);
     const selectionBar = page.locator('[data-check-action-bar="item"]');
     ok('bar aksi mengambang tampil dengan jumlah item terpilih', await selectionBar.isVisible() &&
       (await selectionBar.locator('[data-check-count="item"]').textContent()).trim() === '2');
+    const barTopBeforeScroll = await selectionBar.evaluate(el => el.getBoundingClientRect().top);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(100);
+    const barBoundsAfterScroll = await selectionBar.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom, height: window.innerHeight };
+    });
+    ok('bar aksi tetap menempel di bawah viewport saat halaman discroll',
+      Math.abs(barTopBeforeScroll - barBoundsAfterScroll.top) <= 2 && barBoundsAfterScroll.bottom <= barBoundsAfterScroll.height);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(100);
     await selectionBar.locator('[data-check-none="item"]').click();
     ok('Batal mengosongkan ceklis dan menyembunyikan bar', !await selectionBar.isVisible() &&
       await page.locator('input[name="item"]:checked').count() === 0);
