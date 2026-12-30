@@ -5,6 +5,7 @@ const assert = require('assert');
 const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 const Database = require('better-sqlite3');
@@ -100,9 +101,31 @@ async function waitForServer() {
   throw new Error('Server did not become ready:\n' + serverLog);
 }
 
+function malformedHttpRequest() {
+  return new Promise((resolve, reject) => {
+    const socket = net.createConnection(PORT, '127.0.0.1');
+    let response = '';
+    socket.setTimeout(3000, () => socket.destroy(new Error('Malformed request timed out')));
+    socket.on('connect', () => {
+      socket.write('POST /transaksi/delete HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1\r\nTransfer-Encoding: chunked\r\n\r\n');
+    });
+    socket.on('data', chunk => { response += chunk.toString('latin1'); });
+    socket.on('end', () => resolve(response));
+    socket.on('error', reject);
+  });
+}
+
 async function main() {
   console.log('Hardening regression checks');
   await waitForServer();
+  const malformedResponse = await malformedHttpRequest();
+  for (let i = 0; i < 100 && !serverLog.includes('[HTTP CLIENT ERROR] HPE_UNEXPECTED_CONTENT_LENGTH'); i++) {
+    await sleep(10);
+  }
+  check('HTTP parser errors are logged without request headers and still receive 400', () => {
+    assert.match(malformedResponse, /^HTTP\/1\.1 400 Bad Request/i);
+    assert.match(serverLog, /\[HTTP CLIENT ERROR\] HPE_UNEXPECTED_CONTENT_LENGTH/);
+  });
   const health = await fetch(BASE + '/healthz');
   check('healthz reports readiness without private details', () => {
     assert.strictEqual(health.status, 200);

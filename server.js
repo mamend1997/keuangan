@@ -1492,6 +1492,15 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+server.on('clientError', (err, socket) => {
+  const code = String(err && err.code || 'UNKNOWN').replace(/[^A-Z0-9_]/gi, '').toUpperCase().slice(0, 80);
+  const message = String(err && err.message || '').replace(/[\r\n\t]+/g, ' ').slice(0, 160);
+  console.error(`[HTTP CLIENT ERROR] ${code}${message ? `: ${message}` : ''}`);
+  if (socket.destroyed || !socket.writable) return;
+  if (code === 'ECONNRESET' || !socket.readable) return socket.destroy();
+  socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+});
+
 /* ---------------- startup: control plane, queue, penjadwalan backup ---------------- */
 try {
   queue.init(saas.db);
