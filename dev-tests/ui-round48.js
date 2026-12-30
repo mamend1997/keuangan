@@ -98,6 +98,18 @@ const errors = [];
   /* ==================================================================
      1. COMBOBOX NAMA PENERIMA
      ================================================================== */
+  console.log('\n[0] Dropdown pegawai di modal Piutang Pegawai');
+  await page.goto(base + '/piutang', { waitUntil: 'domcontentloaded' });
+  await page.click('button[data-open="mAdd"]');
+  await page.waitForSelector('#mAdd.show');
+  const piutangNama = page.locator('#mAdd input[data-pihak]');
+  ok('dropdown tetap tertutup saat modal tambah piutang dibuka',
+    await page.locator('#mAdd [data-pihak-menu]').isHidden());
+  await piutangNama.click();
+  await page.waitForSelector('body > [data-pihak-menu]:not([hidden])', { timeout: 3000 }).catch(() => { });
+  ok('klik field nama piutang membuka dropdown pegawai',
+    await page.locator('body > [data-pihak-menu]').isVisible());
+
   console.log('\n[1] Combobox nama penerima di form transaksi');
   await page.goto(base + '/transaksi', { waitUntil: 'domcontentloaded' });
   await page.click('button[data-open="mTrxIn"]');

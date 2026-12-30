@@ -4377,10 +4377,12 @@ qsa('[data-check-name-all],[data-check-name-none]').forEach(function (btn) {
       wrap.setAttribute('data-pihak-ready', '1');
       const st = { input, menu, wrap, active: -1, shown: [], q: '' };
 
-      input.addEventListener('focus', () => { if (!current || current.input !== input) open(st); });
       input.addEventListener('click', () => { if (!current || current.input !== input) open(st); });
-      input.addEventListener('input', () => {
-        if (!current || current.input !== input) return;
+      input.addEventListener('input', e => {
+        if (!current || current.input !== input) {
+          if (!e.isTrusted) return;
+          open(st);
+        }
         st.q = input.value; st.active = -1;
         draw(st); place(st);
       });
