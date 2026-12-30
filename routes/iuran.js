@@ -1299,7 +1299,7 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
             <td class="num">${rupiah(t.nominal)}</td><td class="num">${rupiah(t.terbayar)}</td>
             <td class="num">${rupiah(t.total_potongan)}</td><td class="num">${rupiah(t.sisa)}</td>
             <td class="right nowrap">
-              <button type="button" class="btn btn-sm" data-open="mRiwayat${t.id}">${ui.icon('clock')}Riwayat</button>
+              <button type="button" class="btn btn-sm" data-open="mRiwayat${t.id}" title="Riwayat pembayaran ${esc(t.grup_nama)}" aria-label="Riwayat pembayaran ${esc(t.grup_nama)}">${ui.icon('clock')}</button>
               ${editable && t.sisa > 0 ? `<button type="button" class="btn btn-sm btn-primary" data-open="mBayar${t.id}">${ui.icon('coins')}Bayar</button>` : ''}
             </td></tr>`;
       // rincian per bulan (grup bulanan): deret LENGKAP Juli … Juni, masing-masing bisa dibayar sendiri
@@ -1325,8 +1325,8 @@ module.exports = ({ get, post, dbm, lib, ui, page, ctx, guard, can, flashUrl }) 
           <td class="num">${rupiah(m.tagihan)}</td><td class="num">${rupiah(m.dibayar)}</td>
           <td class="num t-sub">—</td><td class="num">${rupiah(m.sisa)}</td>
           <td class="right nowrap">
-            <button type="button" class="btn btn-sm" data-open="mRiwayat${t.id}">${ui.icon('clock')}Riwayat</button>
-            ${editable && m.sisa > 0 ? `<button type="button" class="btn btn-sm btn-primary" data-open="mBayar${t.id}_${m.bulan}">${ui.icon('coins')}Bayar ${esc(bulanLabel(m.bulan))}</button>` : ''}
+            <button type="button" class="btn btn-sm" data-open="mRiwayat${t.id}" title="Riwayat pembayaran ${esc(t.grup_nama)}" aria-label="Riwayat pembayaran ${esc(t.grup_nama)}">${ui.icon('clock')}</button>
+            ${editable && m.sisa > 0 ? `<button type="button" class="btn btn-sm btn-primary" data-open="mBayar${t.id}_${m.bulan}">${ui.icon('coins')}Bayar</button>` : ''}
           </td></tr>
           ${editable && m.sisa > 0 ? late('mBayar' + t.id + '_' + m.bulan, {
           title: 'Form Bayar Iuran — ' + t.grup_nama + ' ' + bulanTahunLabel(m.bulan, taOfGrup(grupObj)),

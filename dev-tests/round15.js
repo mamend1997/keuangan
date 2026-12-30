@@ -172,9 +172,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   r = await req('GET', `/iuran/data/${sBea.id}/tagihan.pdf?ta=${ta.id}`);
   ok('cetak PDF tagihan tersedia dari detail siswa', r.status === 200 && /TAGIHAN IURAN SISWA/.test(r.text), r.status);
   r = await req('GET', `/iuran/data/${sBea.id}?ta=${ta.id}`);
-  ok('detail iuran menampilkan beasiswa dan aksi bayar per bulan', /potongan otomatis/i.test(r.text)
-    && /Bayar (Juli|Agustus|September|Oktober|November|Desember)/.test(r.text)
-    && !/Bayar Semua Bulan/.test(r.text), r.status);
+  ok('detail iuran menampilkan beasiswa dan tombol Bayar tanpa teks bulan', /potongan otomatis/i.test(r.text)
+    && /btn-primary[^>]*>[\s\S]*?<\/svg>Bayar<\/button>/.test(r.text)
+    && !/Bayar (Juli|Agustus|September|Oktober|November|Desember)/.test(r.text), r.status);
   r = await req('POST', '/iuran/bayar', { tagihan_id: tagBea.id, tanggal: today, jumlah: '1000', potongan: '0', metode: 'tunai', bku_id: bku.id, back: `/iuran/data/${sBea.id}` });
   ok('pembayaran siswa untuk sisa tagihan beasiswa diterima', r.status === 303 && /\/iuran\/kwitansi\?rows=/.test(r.loc), r.loc);
   const bayarRow = bayarBea[0];

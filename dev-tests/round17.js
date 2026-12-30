@@ -86,6 +86,9 @@ const today = new Date().toISOString().slice(0, 10);
   const monthRowsHtml = (r.text.match(/<tr class="month-row[^"]*"[\s\S]*?<\/tr>/g) || []).join('');
   ok('detail bulanan hanya menampilkan baris per bulan', !/Bayar Semua Bulan/.test(r.text) && !/↳/.test(monthRowsHtml));
   ok('kolom Jenis di detail iuran dihilangkan', !/<th>Grup Iuran \/ Bulan<\/th><th>Jenis<\/th>/.test(r.text));
+  const monthActionCells = (monthRowsHtml.match(/<td class="right nowrap">[\s\S]*?<\/td>/g) || []).join('');
+  ok('aksi riwayat berupa ikon dengan label aksesibel', /aria-label="Riwayat pembayaran/.test(monthActionCells) && !/<\/svg>Riwayat<\/button>/.test(monthActionCells));
+  ok('aksi bayar berlabel Bayar tanpa nama bulan', /<\/svg>Bayar<\/button>/.test(monthActionCells) && !/<\/svg>Bayar (Juli|Agustus|September|Oktober|November|Desember)<\/button>/.test(monthActionCells));
 
   /* ================= 2. ANTREAN POSTING: NON-BKU ================= */
   // pembayaran pending (masuk antrean) untuk 2 bulan
